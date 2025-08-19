@@ -1,0 +1,141 @@
+when:
+  event:
+    - push
+    - pull_request
+
+steps:
+  # Lint & Test API
+  - name: api-lint-test
+    image: golang:1.24-alpine
+    when:
+      event: [push, pull_request]
+    commands:
+      - cd api
+      - go fmt ./...
+      - go vet ./...
+      - go test ./...
+
+  # Lint & Test Web
+  - name: web-lint-test
+    image: node:20
+    when:
+      event: [push, pull_request]
+    commands:
+      - cd web
+      - npm ci
+      - npm run lint
+      - npm run test
+
+  # SBOM & Vuln Scan
+  - name: sbom-scan
+    image: alpine:3.20
+    when:
+      event: [push, pull_request]
+    commands:
+      - apk add --no-cache curl
+      - curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b /usr/local/bin
+      - curl -sSfL https://raw.githubusercontent.com/anchore/grype/main/install.sh | sh -s -- -b /usr/local/bin
+      - syft dir:api -o cyclonedx-json > sbom.json
+      - grype dir:api -q --fail-on critical
+
+  # Build & Push API
+  - name: api-build-push
+    image: docker:24
+    privileged: true
+    when:
+      event: [push]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      HARBOR_URL:
+        from_secret: HARBOR_URL
+      HARBOR_USER:
+        from_secret: HARBOR_USER
+      HARBOR_PASS:
+        from_secret: HARBOR_PASS
+      COSIGN_KEY:
+        from_secret: COSIGN_KEY
+    commands:
+      - apk add --no-cache cosign
+      - echo "$COSIGN_KEY" > cosign.key
+      - chmod 600 cosign.key
+      - echo "$HARBOR_PASS" | docker login $HARBOR_URL -u "$HARBOR_USER" --password-stdin
+      - docker build -t $HARBOR_URL/semantra/api:${CI_COMMIT_SHA} -f api/Dockerfile api
+      - cosign sign --key cosign.key $HARBOR_URL/semantra/api:${CI_COMMIT_SHA}
+      - docker push $HARBOR_URL/semantra/api:${CI_COMMIT_SHA}
+
+  # Build & Push Web
+  - name: web-build-push
+    image: docker:24
+    privileged: true
+    when:
+      event: [push]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      HARBOR_URL:
+        from_secret: HARBOR_URL
+      HARBOR_USER:
+        from_secret: HARBOR_USER
+      HARBOR_PASS:
+        from_secret: HARBOR_PASS
+      COSIGN_KEY:
+        from_secret: COSIGN_KEY
+    commands:
+      - apk add --no-cache cosign
+      - echo "$COSIGN_KEY" > cosign.key
+      - chmod 600 cosign.key
+      - echo "$HARBOR_PASS" | docker login $HARBOR_URL -u "$HARBOR_USER" --password-stdin
+      - docker build -t $HARBOR_URL/semantra/web:${CI_COMMIT_SHA} -f web/Dockerfile web
+      - cosign sign --key cosign.key $HARBOR_URL/semantra/web:${CI_COMMIT_SHA}
+      - docker push $HARBOR_URL/semantra/web:${CI_COMMIT_SHA}
+
+  # Build & Push sync
+  - name: sync-build-push
+    image: docker:24
+    privileged: true
+    when:
+      event: [push]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      HARBOR_URL:
+        from_secret: HARBOR_URL
+      HARBOR_USER:
+        from_secret: HARBOR_USER
+      HARBOR_PASS:
+        from_secret: HARBOR_PASS
+      COSIGN_KEY:
+        from_secret: COSIGN_KEY
+    commands:
+      - apk add --no-cache cosign
+      - echo "$COSIGN_KEY" > cosign.key
+      - chmod 600 cosign.key
+      - echo "$HARBOR_PASS" | docker login $HARBOR_URL -u "$HARBOR_USER" --password-stdin
+      - docker build -t $HARBOR_URL/semantra/sync:${CI_COMMIT_SHA} -f sync/Dockerfile sync
+      - cosign sign --key cosign.key $HARBOR_URL/semantra/sync:${CI_COMMIT_SHA}
+      - docker push $HARBOR_URL/semantra/sync:${CI_COMMIT_SHA}
+
+  # Update Kustomize in GitOps repoa
+  - name: update-kustomize
+    image: ghcr.io/kyoh86/git-ops-updater:v0.4
+    when:
+      event: [push]
+    settings:
+      repo: git@forgejo.local:infra/semantra-infra.git
+      file: overlays/dev/kustomization.yaml
+      images:
+        - name: koichiro-mac.local:8080/semantra/api
+          newTag: ${CI_COMMIT_SHA}
+        - name: koichiro-mac.local:8080/semantra/web
+          newTag: ${CI_COMMIT_SHA}
+        - name: koichiro-mac.local:8080/semantra/sync
+          newTag: ${CI_COMMIT_SHA}
+      commitMessage: "ci: bump image to ${CI_COMMIT_SHA}"
+      sshKey:
+        from_secret: GIT_SSH_KEY
+
+services:
+  docker:
+    image: docker:dind
+    privileged: true

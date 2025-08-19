@@ -1,0 +1,6 @@
+.env*
+test*
+
+git/data
+registry/common
+registry/data

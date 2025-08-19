@@ -1,0 +1,361 @@
+openapi: 3.0.4
+info:
+  title: Semantra API
+  description: |
+    Semantra API for registering, updating, deleting and searching GeoJSON features, models, and tags.
+    Provides spatial and semantic search with authentication.
+    
+    ### Example curl
+    
+    ```bash
+    curl -X GET "http://localhost:8081/api/v1/features/{id}?usr_id=xxx"
+    ```
+  version: 1.0.0
+servers:
+  - url: http://localhost:8081/api/v1
+tags:
+  - name: Feature
+    description: Operations on GeoJSON features
+  - name: Model
+    description: Operations on feature models
+  - name: Tag
+    description: Operations on tags
+
+paths:
+  /features/{id}:
+    get:
+      summary: Get feature by ID
+      description: Get a single GeoJSON feature by its UUID.
+      tags: [Feature]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: UUID of the feature
+          schema: { type: string, format: uuid }
+        - name: usr_id
+          in: query
+          required: true
+          description: Authenticated user ID
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK - feature found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Feature' }
+        '400': { description: Invalid ID format }
+        '401': { description: Unauthorized }
+        '404': { description: Feature not found }
+
+    patch:
+      summary: Update feature by ID
+      description: Partially update an existing feature.
+      tags: [Feature]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: UUID of the feature
+          schema: { type: string, format: uuid }
+        - name: usr_id
+          in: query
+          required: true
+          description: Authenticated user ID
+          schema: { type: string }
+      requestBody:
+        description: Fields to update
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Feature' }
+      responses:
+        '204': { description: No Content - updated successfully }
+        '400': { description: Invalid input }
+        '401': { description: Unauthorized }
+        '404': { description: Feature not found }
+
+    delete:
+      summary: Delete feature by ID
+      description: Delete an existing feature.
+      tags: [Feature]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: UUID of the feature
+          schema: { type: string, format: uuid }
+        - name: usr_id
+          in: query
+          required: true
+          description: Authenticated user ID
+          schema: { type: string }
+      responses:
+        '204': { description: No Content - deleted successfully }
+        '400': { description: Invalid ID format }
+        '401': { description: Unauthorized }
+        '404': { description: Feature not found }
+  /features:
+    get:
+      summary: List features with spatial and semantic filters
+      description: |
+        List GeoJSON features filtered by BBOX, model_id, tags, or text query.
+        Supports spatial (PostGIS) and semantic (ES) conditions.
+      tags:
+        - Feature
+      parameters:
+        - name: bbox
+          in: query
+          required: false
+          description: Bounding box (minLon,minLat,maxLon,maxLat)
+          schema:
+            type: string
+            example: "139.6,35.6,139.8,35.7"
+        - name: model_id
+          in: query
+          required: false
+          description: Filter by model UUID
+          schema:
+            type: string
+            format: uuid
+        - name: tags
+          in: query
+          required: false
+          description: Filter by comma-separated tag IDs
+          schema:
+            type: string
+        - name: q
+          in: query
+          required: false
+          description: Text search keyword
+          schema:
+            type: string
+        - name: usr_id
+          in: query
+          required: true
+          description: Authenticated user ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                    example: FeatureCollection
+                  features:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Feature'
+
+    post:
+      summary: Create a new feature
+      description: Register a new GeoJSON feature.
+      tags: [Feature]
+      parameters:
+        - name: usr_id
+          in: query
+          required: true
+          description: Authenticated user ID
+          schema: { type: string }
+      requestBody:
+        description: New feature payload
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Feature' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+
+  /features/{id}/tags:
+    get:
+      summary: List tags attached to feature
+      description: Get all tags linked to a specific feature.
+      tags: [Feature]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: usr_id
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Tag' }
+
+    post:
+      summary: Add tags to feature
+      description: Attach tags to a specific feature.
+      tags: [Feature]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: usr_id
+          in: query
+          required: true
+          schema: { type: string }
+      requestBody:
+        description: List of tag UUIDs to add
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items: { type: string, format: uuid }
+      responses:
+        '204': { description: Tags added }
+
+    delete:
+      summary: Remove all tags from feature
+      description: Detach all tags from a feature.
+      tags: [Feature]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: usr_id
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '204': { description: Tags removed }
+
+  /models:
+    get:
+      summary: List all models
+      description: Get all registered feature models.
+      tags: [Model]
+      parameters:
+        - name: usr_id
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Model' }
+
+  /tags:
+    get:
+      summary: List all tags
+      description: Get all tags, optionally filtered by label.
+      tags: [Tag]
+      parameters:
+        - name: label
+          in: query
+          required: false
+          schema: { type: string }
+        - name: usr_id
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Tag' }
+
+    post:
+      summary: Create a new tag
+      description: Register a new tag.
+      tags: [Tag]
+      parameters:
+        - name: usr_id
+          in: query
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Tag' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Tag' }
+
+components:
+  schemas:
+    Feature:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        model_id:
+          type: string
+          format: uuid
+        Geom:
+          type: object
+          description: GeoJSON geometry
+        props:
+          type: object
+        obs_time:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      example:
+        id: "62408bea-f9ef-44cf-891a-7231ee525342"
+        model_id: "886c23ba-7169-4fe1-a4b0-e9ac789131d7"
+        Geom:
+          type: "LineString"
+          coordinates: [[139.702, 35.658], [139.71, 35.689]]
+        props:
+          category: "rail"
+          color: "green"
+        obs_time: "2025-07-05T18:13:14.68062+09:00"
+        created_at: "2025-07-05T18:13:14.68062+09:00"
+        updated_at: "2025-07-05T18:13:14.68062+09:00"
+
+    Model:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+
+    Tag:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string

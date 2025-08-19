@@ -1,0 +1,59 @@
+# Go build artifacts
+/api/bin/
+/api/tmp/
+/api/logs/*.log
+
+# Compiled binary (if you build local binaries)
+/api/*.exe
+/api/*.out
+/api/*.test
+
+# Go vendor folder (if used)
+vendor/
+
+# Dependency directories (node_modules)
+# For Next.js frontend
+/web/node_modules/
+/web/.next/
+/web/out/
+
+# Local environment config (if you have secrets)
+*.env
+*.env.* 
+*.local
+
+# DB volume data
+/db/pgdata/
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# IDE/editor settings
+.vscode/
+.idea/
+*.swp
+
+# Logs
+*.log
+
+# NPM/PNPM/Yarn lock files if you want to ignore them
+# (Optional - often kept to lock dependencies)
+# package-lock.json
+# yarn.lock
+# pnpm-lock.yaml
+
+# Local test coverage results
+coverage/
+*.lcov
+
+# Docker related
+# You probably want to keep docker-compose files,
+# but ignore build artifacts or local overrides if any
+docker-compose.override.yml
+
+# Misc
+# Temporary files
+*.tmp
+*.bak
+*.old

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="jest tests" tests="3" failures="0" errors="0" time="1.011">
+  <testsuite name="Header" errors="0" failures="0" skipped="0" timestamp="2025-06-29T12:50:45" time="0.712" tests="3">
+    <testcase classname="Header renders title text" name="Header renders title text" time="0.027">
+    </testcase>
+    <testcase classname="Header renders menu icon button" name="Header renders menu icon button" time="0.027">
+    </testcase>
+    <testcase classname="Header renders logout icon button" name="Header renders logout icon button" time="0.008">
+    </testcase>
+  </testsuite>
+</testsuites>

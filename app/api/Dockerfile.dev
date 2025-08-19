@@ -1,0 +1,20 @@
+FROM golang:1.24-alpine AS dev
+
+WORKDIR /app
+
+# Install git, curl, Air (hot reload), and mockgen (for tests)
+RUN apk add --no-cache git curl && \
+    go install github.com/air-verse/air@latest && \
+    go install github.com/golang/mock/mockgen@latest
+
+# Copy Go modules
+COPY go.mod go.sum ./
+RUN go mod download
+
+# Copy app source code
+COPY . .
+
+EXPOSE 8081
+
+# Start with Air
+CMD ["air", "-c", ".air.toml"]
